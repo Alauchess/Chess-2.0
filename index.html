@@ -3,66 +3,146 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>3D Play Chess</title>
+  <title>3D Chess Pro</title>
   <style>
     * { box-sizing: border-box; margin: 0; padding: 0; }
     body {
       font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
-      background: #1c1a17;
+      background: #181614;
       color: #ffffff;
       overflow: hidden;
       height: 100vh;
-      display: flex;
-      flex-direction: column;
+      user-select: none;
     }
+
+    /* Top Control Bar */
     #ui-bar {
       position: absolute;
-      top: 15px;
+      top: 12px;
       left: 50%;
       transform: translateX(-50%);
       z-index: 10;
       display: flex;
       flex-direction: column;
       align-items: center;
-      gap: 10px;
-      background: rgba(30, 28, 25, 0.85);
-      backdrop-filter: blur(8px);
-      padding: 12px 20px;
+      gap: 8px;
+      background: rgba(28, 26, 23, 0.88);
+      backdrop-filter: blur(10px);
+      padding: 10px 18px;
       border-radius: 12px;
       border: 1px solid #3d3934;
-      box-shadow: 0 8px 24px rgba(0,0,0,0.5);
+      box-shadow: 0 8px 24px rgba(0,0,0,0.55);
       width: max-content;
-      max-width: 95vw;
+      max-width: 96vw;
     }
     .controls {
       display: flex;
-      gap: 8px;
+      gap: 6px;
       flex-wrap: wrap;
       justify-content: center;
     }
     select, button {
-      padding: 7px 12px;
-      font-size: 0.9rem;
+      padding: 6px 10px;
+      font-size: 0.85rem;
       border-radius: 6px;
       border: 1px solid #4a453e;
-      background: #33302b;
+      background: #302d28;
       color: #ffffff;
       cursor: pointer;
-      transition: background 0.15s;
+      transition: background 0.15s, border-color 0.15s;
     }
-    select:hover, button:hover { background: #48433c; }
+    select:hover, button:hover { background: #46413a; border-color: #6b645a; }
     #status {
       font-weight: 600;
-      font-size: 1.05rem;
+      font-size: 1rem;
       color: #f0d9b5;
     }
-    #hint {
-      font-size: 0.78rem;
-      color: #a8a29e;
+    .captured-bar {
+      display: flex;
+      gap: 16px;
+      font-size: 0.85rem;
+      color: #d6d3d1;
+      min-height: 1.2em;
     }
-    #canvas-container {
-      width: 100%;
-      height: 100%;
+
+    /* Move History Side Panel */
+    #history-panel {
+      position: absolute;
+      bottom: 15px;
+      right: 15px;
+      z-index: 10;
+      width: 210px;
+      max-height: 220px;
+      background: rgba(28, 26, 23, 0.85);
+      backdrop-filter: blur(8px);
+      border: 1px solid #3d3934;
+      border-radius: 10px;
+      padding: 10px;
+      display: flex;
+      flex-direction: column;
+      font-size: 0.82rem;
+    }
+    #history-panel h3 {
+      font-size: 0.85rem;
+      color: #a8a29e;
+      margin-bottom: 6px;
+      border-bottom: 1px solid #3d3934;
+      padding-bottom: 4px;
+    }
+    #move-list {
+      overflow-y: auto;
+      display: grid;
+      grid-template-columns: 32px 1fr 1fr;
+      gap: 3px 6px;
+      color: #e7e5e4;
+    }
+    .move-num { color: #78716c; }
+
+    /* Hint Footer */
+    #hint {
+      position: absolute;
+      bottom: 12px;
+      left: 15px;
+      z-index: 10;
+      font-size: 0.75rem;
+      color: #a8a29e;
+      background: rgba(28, 26, 23, 0.7);
+      padding: 5px 10px;
+      border-radius: 6px;
+    }
+
+    /* Pawn Promotion Modal */
+    #promo-modal {
+      display: none;
+      position: fixed;
+      inset: 0;
+      background: rgba(0, 0, 0, 0.75);
+      z-index: 50;
+      align-items: center;
+      justify-content: center;
+    }
+    .promo-box {
+      background: #292622;
+      border: 1px solid #57534e;
+      padding: 20px;
+      border-radius: 12px;
+      text-align: center;
+      box-shadow: 0 12px 32px rgba(0,0,0,0.7);
+    }
+    .promo-box h2 { font-size: 1.1rem; margin-bottom: 14px; color: #f0d9b5; }
+    .promo-options { display: flex; gap: 10px; }
+    .promo-btn {
+      font-size: 1.8rem;
+      padding: 10px 16px;
+      background: #3a3630;
+      border-radius: 8px;
+    }
+    .promo-btn:hover { background: #575148; }
+
+    #canvas-container { width: 100%; height: 100%; }
+
+    @media (max-width: 600px) {
+      #history-panel, #hint { display: none; }
     }
   </style>
 </head>
@@ -70,23 +150,56 @@
 
   <div id="ui-bar">
     <div class="controls">
-      <select id="gameMode">
+      <select id="gameMode" title="Game Mode">
         <option value="ai-easy">vs AI (Easy)</option>
         <option value="ai-medium" selected>vs AI (Medium)</option>
         <option value="ai-hard">vs AI (Hard)</option>
         <option value="2p">2 Players (Pass & Play)</option>
       </select>
-      <button id="viewToggleBtn">Toggle 3D / 2D View</button>
-      <button id="flipBtn">Flip Camera</button>
+      <select id="playerColor" title="Your Side">
+        <option value="w" selected>Play as White</option>
+        <option value="b">Play as Black</option>
+      </select>
+      <select id="themeSelect" title="Board Theme">
+        <option value="wood" selected>Theme: Classic Wood</option>
+        <option value="marble">Theme: Emerald Marble</option>
+        <option value="neon">Theme: Cyber Neon</option>
+      </select>
+      <button id="viewToggleBtn">3D / 2D</button>
+      <button id="flipBtn">Flip</button>
+      <button id="undoBtn">Undo</button>
       <button id="resetBtn">New Game</button>
     </div>
     <div id="status">White to move</div>
-    <div id="hint">Click piece to select • Drag to orbit • Scroll to zoom</div>
+    <div class="captured-bar">
+      <span id="cap-white">White captured: —</span>
+      <span id="cap-black">Black captured: —</span>
+    </div>
+  </div>
+
+  <div id="history-panel">
+    <h3>Move History</h3>
+    <div id="move-list"></div>
+  </div>
+
+  <div id="hint">Click piece to select • Left-drag: Orbit • Scroll: Zoom • Right-drag: Pan</div>
+
+  <!-- Promotion Picker -->
+  <div id="promo-modal">
+    <div class="promo-box">
+      <h2>Promote Pawn To:</h2>
+      <div class="promo-options">
+        <button class="promo-btn" data-piece="q" title="Queen">♛</button>
+        <button class="promo-btn" data-piece="r" title="Rook">♜</button>
+        <button class="promo-btn" data-piece="b" title="Bishop">♝</button>
+        <button class="promo-btn" data-piece="n" title="Knight">♞</button>
+      </div>
+    </div>
   </div>
 
   <div id="canvas-container"></div>
 
-  <!-- Full Three.js, OrbitControls, and Chess.js CDN Links -->
+  <!-- Full Working Library Links -->
   <script src="https://cloudflare.com"></script>
   <script src="https://jsdelivr.net"></script>
   <script src="https://cloudflare.com"></script>
@@ -94,12 +207,19 @@
   <script>
     // --- 1. AUDIO SYNTHESIZER ---
     const audioCtx = new (window.AudioContext || window.webkitAudioContext)();
-    function playMoveSound(isCapture) {
+    function playMoveSound(isCapture, isCheck) {
       if (audioCtx.state === 'suspended') audioCtx.resume();
       const osc = audioCtx.createOscillator();
       const gain = audioCtx.createGain();
       const now = audioCtx.currentTime;
-      if (isCapture) {
+
+      if (isCheck) {
+        osc.type = 'sawtooth';
+        osc.frequency.setValueAtTime(420, now);
+        osc.frequency.exponentialRampToValueAtTime(180, now + 0.14);
+        gain.gain.setValueAtTime(0.4, now);
+        gain.gain.exponentialRampToValueAtTime(0.01, now + 0.14);
+      } else if (isCapture) {
         osc.type = 'triangle';
         osc.frequency.setValueAtTime(280, now);
         osc.frequency.exponentialRampToValueAtTime(55, now + 0.09);
@@ -115,13 +235,13 @@
       osc.connect(gain);
       gain.connect(audioCtx.destination);
       osc.start(now);
-      osc.stop(now + 0.1);
+      osc.stop(now + 0.15);
     }
 
-    // --- 2. THREE.JS SCENE & CAMERA ---
+    // --- 2. THREE.JS SCENE, CAMERA & THEMES ---
     const container = document.getElementById('canvas-container');
     const scene = new THREE.Scene();
-    scene.background = new THREE.Color(0x1c1a17);
+    scene.background = new THREE.Color(0x181614);
 
     const camera = new THREE.PerspectiveCamera(45, window.innerWidth / window.innerHeight, 0.1, 100);
     let is3DView = true;
@@ -138,7 +258,7 @@
     controls.enableDamping = true;
     controls.dampingFactor = 0.07;
     controls.minDistance = 5;
-    controls.maxDistance = 22;
+    controls.maxDistance = 24;
     controls.maxPolarAngle = Math.PI / 2 - 0.05;
 
     function setCameraView() {
@@ -146,14 +266,14 @@
       if (is3DView) {
         camera.position.set(0, 9.5, 9.5 * zSign);
       } else {
-        camera.position.set(0, 13.5, 0.01 * zSign);
+        camera.position.set(0, 13.8, 0.01 * zSign);
       }
       controls.target.set(0, 0, 0);
       controls.update();
     }
     setCameraView();
 
-    const ambientLight = new THREE.AmbientLight(0xffffff, 0.55);
+    const ambientLight = new THREE.AmbientLight(0xffffff, 0.58);
     scene.add(ambientLight);
 
     const dirLight = new THREE.DirectionalLight(0xfff5e4, 0.85);
@@ -170,111 +290,120 @@
     dirLight.shadow.camera.bottom = -d;
     scene.add(dirLight);
 
-    // --- 3. 3D BOARD & PIECE BUILDERS ---
-    const squareMeshes = {};
-    const highlightMeshes = [];
-    const pieceMeshes = {};
-    const animations = [];
-
-    const frameGeo = new THREE.BoxGeometry(8.8, 0.4, 8.8);
+    // Materials (updatable by Theme selector)
     const frameMat = new THREE.MeshStandardMaterial({ color: 0x3b2618, roughness: 0.6 });
-    const frameMesh = new THREE.Mesh(frameGeo, frameMat);
-    frameMesh.position.y = -0.21;
-    frameMesh.receiveShadow = true;
-    scene.add(frameMesh);
-
     const lightSquareMat = new THREE.MeshStandardMaterial({ color: 0xf0d9b5, roughness: 0.4 });
     const darkSquareMat = new THREE.MeshStandardMaterial({ color: 0xb58863, roughness: 0.5 });
+    const whitePieceMat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.25, metalness: 0.05 });
+    const blackPieceMat = new THREE.MeshStandardMaterial({ color: 0x242220, roughness: 0.3, metalness: 0.1 });
 
-    const files = ['a', 'b', 'c', 'd', 'e', 'f', 'g', 'h'];
-    function squareToCoords(sq) {
-      const file = files.indexOf(sq[0]);
-      const rank = parseInt(sq[1], 10) - 1;
-      return { x: file - 3.5, z: 3.5 - rank };
-    }
+    const themes = {
+      wood: {
+        bg: 0x181614, frame: 0x3b2618, light: 0xf0d9b5, dark: 0xb58863,
+        wPiece: 0xffffff, wEmissive: 0x000000, bPiece: 0x242220, bEmissive: 0x000000
+      },
+      marble: {
+        bg: 0x121917, frame: 0x1c2e28, light: 0xeef5f0, dark: 0x3d6b58,
+        wPiece: 0xf8fafc, wEmissive: 0x000000, bPiece: 0x182621, bEmissive: 0x000000
+      },
+      neon: {
+        bg: 0x090a10, frame: 0x1e1b4b, light: 0x334155, dark: 0x0f172a,
 
-    for (let r = 0; r < 8; r++) {
-      for (let f = 0; f < 8; f++) {
-        const sq = files[f] + (r + 1);
-        const isLight = (r + f) % 2 === 1;
-        const geo = new THREE.BoxGeometry(1, 0.1, 1);
-        const mesh = new THREE.Mesh(geo, isLight ? lightSquareMat : darkSquareMat);
-        mesh.position.set(f - 3.5, -0.05, 3.5 - r);
-        mesh.receiveShadow = true;
-        mesh.userData = { square: sq };
-        scene.add(mesh);
-        squareMeshes[sq] = mesh;
-      }
-    }
-
-    const whitePieceMat = new THREE.MeshStandardMaterial({
-      color: 0xffffff,
-      roughness: 0.25,
-      metalness: 0.05
-    });
-    const blackPieceMat = new THREE.MeshStandardMaterial({
-      color: 0x242220,
-      roughness: 0.3,
-      metalness: 0.1
-    });
-
-    function createLathePiece(points, mat) {
-      const vecs = points.map(p => new THREE.Vector2(p[0], p[1]));
-      const geo = new THREE.LatheGeometry(vecs, 24);
-      const mesh = new THREE.Mesh(geo, mat);
-      mesh.castShadow = true;
-      mesh.receiveShadow = true;
-      return mesh;
-    }
-
-    function buildPieceMesh(type, color) {
-      const mat = color === 'w' ? whitePieceMat : blackPieceMat;
-      const group = new THREE.Group();
-
-      if (type === 'p') {
-        const body = createLathePiece([[0,0],[0.34,0],[0.34,0.08],[0.24,0.16],[0.15,0.48],[0.21,0.54],[0.12,0.58],[0,0.58]], mat);
-        const head = new THREE.Mesh(new THREE.SphereGeometry(0.17, 20, 20), mat);
-        head.position.y = 0.72;
-        head.castShadow = true;
-        group.add(body, head);
-      } else if (type === 'r') {
-        const body = createLathePiece([[0,0],[0.38,0],[0.38,0.1],[0.28,0.2],[0.22,0.75],[0.3,0.82],[0.3,0.98],[0.22,0.98],[0.22,0.88],[0,0.88]], mat);
-        group.add(body);
-      } else if (type === 'n') {
-        const base = createLathePiece([[0,0],[0.38,0],[0.38,0.1],[0.26,0.22],[0,0.22]], mat);
-        const shape = new THREE.Shape();
-        shape.moveTo(-0.18, 0.2);
-        shape.lineTo(0.18, 0.2);
-        shape.lineTo(0.14, 0.55);
-        shape.lineTo(0.26, 0.72);
-        shape.lineTo(0.1, 0.96);
-        shape.lineTo(-0.08, 0.92);
-        shape.lineTo(-0.18, 0.65);
-        shape.closePath();
-        const extrudeSettings = { depth: 0.2, bevelEnabled: true, bevelSegments: 3, steps: 1, bevelSize: 0.04, bevelThickness: 0.04 };
-        const headGeo = new THREE.ExtrudeGeometry(shape, extrudeSettings);
-        headGeo.center();
-        const head = new THREE.Mesh(headGeo, mat);
-        head.position.set(0, 0.58, 0);
-        if (color === 'b') head.rotation.y = Math.PI;
-        head.castShadow = true;
-        group.add(base, head);
-      } else if (type === 'b') {
-        const body = createLathePiece([[0,0],[0.38,0],[0.38,0.1],[0.26,0.2],[0.16,0.72],[0.24,0.84],[0.15,1.05],[0.04,1.12],[0,1.12]], mat);
-        const tip = new THREE.Mesh(new THREE.SphereGeometry(0.06, 16, 16), mat);
-        tip.position.y = 1.16;
-        tip.castShadow = true;
-        group.add(body, tip);
-      } else if (type === 'q') {
-        const body = createLathePiece([[0,0],[0.4,0],[0.4,0.1],[0.28,0.22],[0.16,0.9],[0.27,1.08],[0.18,1.18],[0,1.18]], mat);
-        const crown = new THREE.Mesh(new THREE.SphereGeometry(0.08, 16, 16), mat);
-        crown.position.y = 1.25;
-        crown.castShadow = true;
-        group.add(body, crown);
-      } else if (type === 'k') {
-        const body = createLathePiece([[0,0],[0.42,0],[0.42,0.1],[0.3,0.22],[0.17,0.98],[0.28,1.14],[0.18,1.26],[0,1.26]], mat);
-        const vBar = new THREE.Mesh(new THREE.BoxGeometry(0.07, 0.24, 0.07), mat);
-
+wPiece: 0x38bdf8, wEmissive: 0x075985, bPiece: 0xf43f5e, bEmissive: 0x881337
+}
+};
+function applyTheme(name) {
+const t = themes[name] || themes.wood;
+scene.background.setHex(t.bg);
+frameMat.color.setHex(t.frame);
+lightSquareMat.color.setHex(t.light);
+darkSquareMat.color.setHex(t.dark);
+whitePieceMat.color.setHex(t.wPiece);
+whitePieceMat.emissive.setHex(t.wEmissive);
+blackPieceMat.color.setHex(t.bPiece);
+blackPieceMat.emissive.setHex(t.bEmissive);
+}
+// --- 3. 3D BOARD & PIECE BUILDERS ---
+const squareMeshes = {};
+const highlightMeshes = [];
+const pieceMeshes = {};
+const animations = [];
+const frameMesh = new THREE.Mesh(new THREE.BoxGeometry(8.8, 0.4, 8.8), frameMat);
+frameMesh.position.y = -0.21;
+frameMesh.receiveShadow = true;
+scene.add(frameMesh);
+const files = ['a', 'b', 'c', 'd', 'e', 'f', 'g', 'h'];
+function squareToCoords(sq) {
+const file = files.indexOf(sq[0]);
+const rank = parseInt(sq[1], 10) - 1;
+return { x: file - 3.5, z: 3.5 - rank };
+}
+for (let r = 0; r < 8; r++) {
+for (let f = 0; f < 8; f++) {
+const sq = files[f] + (r + 1);
+const isLight = (r + f) % 2 === 1;
+const mesh = new THREE.Mesh(new THREE.BoxGeometry(1, 0.1, 1), isLight ? lightSquareMat : darkSquareMat);
+mesh.position.set(f - 3.5, -0.05, 3.5 - r);
+mesh.receiveShadow = true;
+mesh.userData = { square: sq };
+scene.add(mesh);
+squareMeshes[sq] = mesh;
+}
+}
+function createLathePiece(points, mat) {
+const vecs = points.map(p => new THREE.Vector2(p[0], p[1]));
+const geo = new THREE.LatheGeometry(vecs, 24);
+const mesh = new THREE.Mesh(geo, mat);
+mesh.castShadow = true;
+mesh.receiveShadow = true;
+return mesh;
+}
+function buildPieceMesh(type, color) {
+const mat = color === 'w' ? whitePieceMat : blackPieceMat;
+const group = new THREE.Group();
+if (type === 'p') {
+const body = createLathePiece([[0,0],[0.34,0],[0.34,0.08],[0.24,0.16],[0.15,0.48],[0.21,0.54],[0.12,0.58],[0,0.58]], mat);
+const head = new THREE.Mesh(new THREE.SphereGeometry(0.17, 20, 20), mat);
+head.position.y = 0.72;
+head.castShadow = true;
+group.add(body, head);
+} else if (type === 'r') {
+const body = createLathePiece([[0,0],[0.38,0],[0.38,0.1],[0.28,0.2],[0.22,0.75],[0.3,0.82],[0.3,0.98],[0.22,0.98],[0.22,0.88],[0,0.88]], mat);
+group.add(body);
+} else if (type === 'n') {
+const base = createLathePiece([[0,0],[0.38,0],[0.38,0.1],[0.26,0.22],[0,0.22]], mat);
+const shape = new THREE.Shape();
+shape.moveTo(-0.18, 0.2);
+shape.lineTo(0.18, 0.2);
+shape.lineTo(0.14, 0.55);
+shape.lineTo(0.26, 0.72);
+shape.lineTo(0.1, 0.96);
+shape.lineTo(-0.08, 0.92);
+shape.lineTo(-0.18, 0.65);
+shape.closePath();
+const extrudeSettings = { depth: 0.2, bevelEnabled: true, bevelSegments: 3, steps: 1, bevelSize: 0.04, bevelThickness: 0.04 };
+const headGeo = new THREE.ExtrudeGeometry(shape, extrudeSettings);
+headGeo.center();
+const head = new THREE.Mesh(headGeo, mat);
+head.position.set(0, 0.58, 0);
+if (color === 'b') head.rotation.y = Math.PI;
+head.castShadow = true;
+group.add(base, head);
+} else if (type === 'b') {
+const body = createLathePiece([[0,0],[0.38,0],[0.38,0.1],[0.26,0.2],[0.16,0.72],[0.24,0.84],[0.15,1.05],[0.04,1.12],[0,1.12]], mat);
+const tip = new THREE.Mesh(new THREE.SphereGeometry(0.06, 16, 16), mat);
+tip.position.y = 1.16;
+tip.castShadow = true;
+group.add(body, tip);
+} else if (type === 'q') {
+const body = createLathePiece([[0,0],[0.4,0],[0.4,0.1],[0.28,0.22],[0.16,0.9],[0.27,1.08],[0.18,1.18],[0,1.18]], mat);
+const crown = new THREE.Mesh(new THREE.SphereGeometry(0.08, 16, 16), mat);
+crown.position.y = 1.25;
+crown.castShadow = true;
+group.add(body, crown);
+} else if (type === 'k') {
+const body = createLathePiece([[0,0],[0.42,0],[0.42,0.1],[0.3,0.22],[0.17,0.98],[0.28,1.14],[0.18,1.26],[0,1.26]], mat);
+const vBar = new THREE.Mesh(new THREE.BoxGeometry(0.07, 0.24, 0.07), mat);
 vBar.position.y = 1.38;
 const hBar = new THREE.Mesh(new THREE.BoxGeometry(0.2, 0.07, 0.07), mat);
 hBar.position.y = 1.4;
@@ -285,15 +414,19 @@ group.add(body, vBar, hBar);
 group.userData = { type, color };
 return group;
 }
-// --- 4. GAME STATE & SYNC ---
+// --- 4. GAME STATE, HISTORY & CAPTURED PIECES ---
 const game = new Chess();
 let selectedSquare = null;
+let pendingPromotionMove = null;
 const statusEl = document.getElementById('status');
 const modeEl = document.getElementById('gameMode');
+const colorEl = document.getElementById('playerColor');
+const moveListEl = document.getElementById('move-list');
+const capWhiteEl = document.getElementById('cap-white');
+const capBlackEl = document.getElementById('cap-black');
+const promoModal = document.getElementById('promo-modal');
 function clearHighlights() {
-while (highlightMeshes.length > 0) {
-scene.remove(highlightMeshes.pop());
-}
+while (highlightMeshes.length > 0) scene.remove(highlightMeshes.pop());
 Object.values(pieceMeshes).forEach(p => {
 if (!animations.some(a => a.mesh === p)) p.position.y = 0;
 });
@@ -315,21 +448,17 @@ scene.add(srcRing);
 highlightMeshes.push(srcRing);
 moves.forEach(m => {
 const c = squareToCoords(m.to);
-let marker;
-if (m.captured) {
-marker = new THREE.Mesh(
+const marker = m.captured
+? new THREE.Mesh(
 new THREE.RingGeometry(0.32, 0.42, 32),
 new THREE.MeshBasicMaterial({ color: 0xef4444, side: THREE.DoubleSide, transparent: true, opacity: 0.85 })
-);
-} else {
-marker = new THREE.Mesh(
+)
+: new THREE.Mesh(
 new THREE.CircleGeometry(0.16, 24),
 new THREE.MeshBasicMaterial({ color: 0x22c55e, side: THREE.DoubleSide, transparent: true, opacity: 0.85 })
 );
-}
 marker.rotation.x = -Math.PI / 2;
 marker.position.set(c.x, 0.01, c.z);
-marker.userData = { targetSquare: m.to };
 scene.add(marker);
 highlightMeshes.push(marker);
 });
@@ -390,7 +519,12 @@ syncBoardFull();
 syncBoardFull();
 }
 }
-function updateStatus() {
+const pieceSymbols = {
+w: { p: '♙', n: '♘', b: '♗', r: '♖', q: '♕' },
+b: { p: '♟', n: '♞', b: '♝', r: '♜', q: '♛' }
+};
+const matValues = { p: 1, n: 3, b: 3, r: 5, q: 9 };
+function updateHUD() {
 const moveColor = game.turn() === 'b' ? 'Black' : 'White';
 if (game.in_checkmate()) {
 statusEl.textContent = 'Checkmate! ' + (moveColor === 'White' ? 'Black' : 'White') + ' wins.';
@@ -399,10 +533,40 @@ statusEl.textContent = 'Game over — Drawn position.';
 } else {
 statusEl.textContent = moveColor + ' to move' + (game.in_check() ? ' (in check!)' : '');
 }
+// History & Captured Pieces
+const history = game.history({ verbose: true });
+moveListEl.innerHTML = '';
+const capturedByWhite = [];
+const capturedByBlack = [];
+let wScore = 0, bScore = 0;
+history.forEach((m, idx) => {
+if (idx % 2 === 0) {
+const num = document.createElement('span');
+num.className = 'move-num';
+num.textContent = (idx / 2 + 1) + '.';
+moveListEl.appendChild(num);
 }
-// --- 5. AI ENGINE ---
+const san = document.createElement('span');
+san.textContent = m.san;
+moveListEl.appendChild(san);
+if (m.captured) {
+if (m.color === 'w') {
+capturedByWhite.push(pieceSymbols.b[m.captured]);
+wScore += matValues[m.captured] || 0;
+} else {
+capturedByBlack.push(pieceSymbols.w[m.captured]);
+bScore += matValues[m.captured] || 0;
+}
+}
+});
+moveListEl.scrollTop = moveListEl.scrollHeight;
+const diff = wScore - bScore;
+capWhiteEl.textContent = 'White captured: ' + (capturedByWhite.join('') || '—') + (diff > 0 ?  (+${diff}) : '');
+capBlackEl.textContent = 'Black captured: ' + (capturedByBlack.join('') || '—') + (diff < 0 ?  (+${-diff}) : '');
+}
+// --- 5. AI ENGINE (SUPPORTS PLAYING AS WHITE OR BLACK) ---
 const pieceValues = { p: 100, n: 320, b: 330, r: 500, q: 900, k: 20000 };
-function evaluateBoard(g) {
+function evaluateBoard(g, aiColor) {
 let total = 0;
 const b = g.board();
 for (let i = 0; i < 8; i++) {
@@ -411,20 +575,20 @@ const p = b[i][j];
 if (p) {
 let v = pieceValues[p.type] || 0;
 if ((i === 3 || i === 4) && (j === 3 || j === 4)) v += 15;
-total += p.color === 'w' ? v : -v;
+total += (p.color === aiColor ? v : -v);
 }
 }
 }
 return total;
 }
-function minimax(depth, g, alpha, beta, isMax) {
-if (depth === 0 || g.game_over()) return -evaluateBoard(g);
+function minimax(depth, g, alpha, beta, isMax, aiColor) {
+if (depth === 0 || g.game_over()) return evaluateBoard(g, aiColor);
 const moves = g.moves();
 if (isMax) {
 let best = -99999;
 for (let i = 0; i < moves.length; i++) {
 g.move(moves[i]);
-best = Math.max(best, minimax(depth - 1, g, alpha, beta, false));
+best = Math.max(best, minimax(depth - 1, g, alpha, beta, false, aiColor));
 g.undo();
 alpha = Math.max(alpha, best);
 if (beta <= alpha) return best;
@@ -434,7 +598,7 @@ return best;
 let best = 99999;
 for (let i = 0; i < moves.length; i++) {
 g.move(moves[i]);
-best = Math.min(best, minimax(depth - 1, g, alpha, beta, true));
+best = Math.min(best, minimax(depth - 1, g, alpha, beta, true, aiColor));
 g.undo();
 beta = Math.min(beta, best);
 if (beta <= alpha) return best;
@@ -445,6 +609,9 @@ return best;
 function makeAIMove() {
 if (game.game_over()) return;
 const mode = modeEl.value;
+if (mode === '2p') return;
+const aiColor = colorEl.value === 'w' ? 'b' : 'w';
+if (game.turn() !== aiColor) return;
 const depth = mode === 'ai-easy' ? 0 : (mode === 'ai-medium' ? 2 : 3);
 const moves = game.moves();
 if (moves.length === 0) return;
@@ -456,7 +623,7 @@ moves.sort(() => Math.random() - 0.5);
 let bestVal = -99999;
 for (let i = 0; i < moves.length; i++) {
 game.move(moves[i]);
-const val = minimax(depth - 1, game, -100000, 100000, false);
+const val = minimax(depth - 1, game, -100000, 100000, false, aiColor);
 game.undo();
 if (val >= bestVal) {
 bestVal = val;
@@ -467,11 +634,35 @@ chosenMove = moves[i];
 const moveObj = game.move(chosenMove);
 if (moveObj) {
 animateMove(moveObj);
-playMoveSound(!!moveObj.captured);
-updateStatus();
+playMoveSound(!!moveObj.captured, game.in_check());
+updateHUD();
 }
 }
-// --- 6. CLICK / RAYCASTING INTERACTION ---
+// --- 6. CLICK INTERACTION & PROMOTION ---
+function executePlayerMove(fromSq, toSq, promoPiece) {
+const moveObj = game.move({ from: fromSq, to: toSq, promotion: promoPiece || 'q' });
+if (!moveObj) return false;
+selectedSquare = null;
+clearHighlights();
+animateMove(moveObj);
+playMoveSound(!!moveObj.captured, game.in_check());
+updateHUD();
+if (modeEl.value !== '2p' && !game.game_over()) {
+statusEl.textContent = 'AI is thinking...';
+setTimeout(makeAIMove, 320);
+}
+return true;
+}
+document.querySelectorAll('.promo-btn').forEach(btn => {
+btn.addEventListener('click', () => {
+const piece = btn.getAttribute('data-piece');
+promoModal.style.display = 'none';
+if (pendingPromotionMove) {
+executePlayerMove(pendingPromotionMove.from, pendingPromotionMove.to, piece);
+pendingPromotionMove = null;
+}
+});
+});
 const raycaster = new THREE.Raycaster();
 const pointer = new THREE.Vector2();
 let pointerDownPos = { x: 0, y: 0 };
@@ -480,15 +671,14 @@ pointerDownPos = { x: e.clientX, y: e.clientY };
 });
 renderer.domElement.addEventListener('pointerup', (e) => {
 const dist = Math.hypot(e.clientX - pointerDownPos.x, e.clientY - pointerDownPos.y);
-if (dist > 6 || game.game_over()) return;
+if (dist > 6 || game.game_over() || promoModal.style.display === 'flex') return;
 const mode = modeEl.value;
-if (mode !== '2p' && game.turn() === 'b') return;
+const humanColor = colorEl.value;
+if (mode !== '2p' && game.turn() !== humanColor) return;
 pointer.x = (e.clientX / window.innerWidth) * 2 - 1;
 pointer.y = -(e.clientY / window.innerHeight) * 2 + 1;
 raycaster.setFromCamera(pointer, camera);
-const allSquares = Object.values(squareMeshes);
-const allPieces = Object.values(pieceMeshes);
-const intersects = raycaster.intersectObjects([...allPieces, ...allSquares], true);
+const intersects = raycaster.intersectObjects([...Object.values(pieceMeshes), ...Object.values(squareMeshes)], true);
 if (intersects.length === 0) {
 selectedSquare = null;
 clearHighlights();
@@ -505,23 +695,19 @@ obj = obj.parent;
 }
 if (!clickedSq) return;
 if (selectedSquare && selectedSquare !== clickedSq) {
-const moveObj = game.move({ from: selectedSquare, to: clickedSq, promotion: 'q' });
-if (moveObj) {
-selectedSquare = null;
-clearHighlights();
-animateMove(moveObj);
-playMoveSound(!!moveObj.captured);
-updateStatus();
-if (mode !== '2p' && !game.game_over()) {
-statusEl.textContent = 'AI is thinking...';
-setTimeout(makeAIMove, 300);
-}
+// Check if this is a legal pawn promotion move
+const legalMoves = game.moves({ square: selectedSquare, verbose: true });
+const targetMove = legalMoves.find(m => m.to === clickedSq);
+if (targetMove && targetMove.flags.includes('p')) {
+pendingPromotionMove = { from: selectedSquare, to: clickedSq };
+promoModal.style.display = 'flex';
 return;
 }
+if (executePlayerMove(selectedSquare, clickedSq, 'q')) return;
 }
 const pieceOnSq = game.get(clickedSq);
 if (pieceOnSq && pieceOnSq.color === game.turn()) {
-if (mode !== '2p' && pieceOnSq.color === 'b') return;
+if (mode !== '2p' && pieceOnSq.color !== humanColor) return;
 selectedSquare = clickedSq;
 showLegalHighlights(clickedSq);
 } else {
@@ -529,7 +715,7 @@ selectedSquare = null;
 clearHighlights();
 }
 });
-// --- 7. UI BUTTONS & RENDER LOOP ---
+// --- 7. UI CONTROLS & RENDER LOOP ---
 document.getElementById('viewToggleBtn').addEventListener('click', () => {
 is3DView = !is3DView;
 setCameraView();
@@ -538,15 +724,39 @@ document.getElementById('flipBtn').addEventListener('click', () => {
 isFlipped = !isFlipped;
 setCameraView();
 });
+document.getElementById('themeSelect').addEventListener('change', (e) => {
+applyTheme(e.target.value);
+});
+document.getElementById('undoBtn').addEventListener('click', () => {
+if (animations.length > 0) return;
+game.undo();
+if (modeEl.value !== '2p' && game.turn() !== colorEl.value) {
+game.undo(); // Undo AI's move as well so it's back to player's turn
+}
+selectedSquare = null;
+clearHighlights();
+syncBoardFull();
+updateHUD();
+});
 function resetGame() {
 game.reset();
 selectedSquare = null;
 clearHighlights();
 syncBoardFull();
-updateStatus();
+updateHUD();
+if (modeEl.value !== '2p' && colorEl.value === 'b') {
+isFlipped = true;
+setCameraView();
+statusEl.textContent = 'AI is thinking...';
+setTimeout(makeAIMove, 400);
+} else {
+isFlipped = (colorEl.value === 'b' && modeEl.value !== '2p');
+setCameraView();
+}
 }
 document.getElementById('resetBtn').addEventListener('click', resetGame);
 modeEl.addEventListener('change', resetGame);
+colorEl.addEventListener('change', resetGame);
 window.addEventListener('resize', () => {
 camera.aspect = window.innerWidth / window.innerHeight;
 camera.updateProjectionMatrix();
@@ -573,9 +783,5 @@ controls.update();
 renderer.render(scene, camera);
 }
 syncBoardFull();
+updateHUD();
 animate();
-  <script src="https://cloudflare.com"></script>
-  <script src="https://jsdelivr.net"></script>
-  <script src="https://cloudflare.com"></script>
-
-
